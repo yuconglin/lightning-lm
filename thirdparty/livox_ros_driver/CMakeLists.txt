@@ -2,7 +2,7 @@
 # Copyright(c) 2020 livoxtech limited.
 
 cmake_minimum_required(VERSION 3.14)
-project(livox_ros_driver2)
+project(livox_ros_driver2 VERSION 1.0.0 LANGUAGES CXX)
 
 # Default to C99
 if (NOT CMAKE_C_STANDARD)
@@ -22,7 +22,7 @@ endif ()
 
 # Printf version info
 # include(cmake/version.cmake)
-project(${PROJECT_NAME} VERSION ${LIVOX_ROS_DRIVER2_VERSION} LANGUAGES CXX)
+# project(${PROJECT_NAME} VERSION ${LIVOX_ROS_DRIVER2_VERSION} LANGUAGES CXX)
 message(STATUS "${PROJECT_NAME} version: ${LIVOX_ROS_DRIVER2_VERSION}")
 
 #---------------------------------------------------------------------------------------
