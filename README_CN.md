@@ -160,6 +160,52 @@ Ubuntu 20.04 应该也可行，未测试。
 
 然后```source install/setup.bash```即可使用。
 
+### Ubuntu 24.04 + ROS 2 Jazzy（纯 CPU，不含 3DGS）
+
+已在 Ubuntu 24.04 + ROS 2 Jazzy 上验证。`scripts/install_dep.sh` 与 `scripts/build_ros2_gs3d.sh` 默认 Humble，
+因此请手动执行：
+
+```bash
+# 1. 系统依赖
+sudo apt install libopencv-dev libpcl-dev pcl-tools libyaml-cpp-dev libgoogle-glog-dev libgflags-dev \
+    libepoxy-dev libglew-dev libtbb-dev python3-colcon-common-extensions \
+    ros-jazzy-pcl-conversions ros-jazzy-pcl-ros
+
+# 2. Pangolin 0.9.3（thirdparty 自带），装到 /usr/local，之后无需设置 LD_LIBRARY_PATH
+unzip thirdparty/Pangolin-0.9.3.zip -d /tmp/pangolin_src && cd /tmp/pangolin_src/Pangolin-0.9.3
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+    -DBUILD_PANGOLIN_PYTHON=OFF -DBUILD_TOOLS=OFF -DBUILD_EXAMPLES=OFF
+cmake --build build -j$(nproc) && sudo cmake --install build && sudo ldconfig
+cd -
+
+# 3. 编译 lightning
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select lightning --cmake-args -DENABLE_3DGS=OFF -DCMAKE_BUILD_TYPE=Release
+source install/setup.bash
+```
+
+说明：
+
+- 若 Pangolin 不装在 `/usr/local`，编译 lightning 时需加 `-DCMAKE_PREFIX_PATH=<prefix>`，运行时需
+  `LD_LIBRARY_PATH=<prefix>/lib`。已有 Pangolin 构建目录改安装前缀时，需先重新执行
+  `cmake -S . -B build -DCMAKE_INSTALL_PREFIX=...`，否则头文件不会装到新位置。
+- 无界面运行：复制配置并设置 `system.with_ui: false`。
+- 之前 UI 退出时会因 `epoxy_get_proc_address: Couldn't find current GLX or EGL context` 崩溃，现已在窗口销毁前
+  于渲染线程释放 GL 资源。
+
+### 转换原始 NCLT 数据集
+
+原始 NCLT 的 CSV 与 `velodyne_sync` 可用 nclt2ros2bag（放在本仓库之外，如 `~/codes_workspace/nclt2ros2bag`）转为 ROS 2 bag：
+
+```bash
+source /opt/ros/jazzy/setup.bash
+python3 nclt2ros2bag.py ~/data/nclt/2013-01-10 ~/data/NCLT/20130110
+ros2 run lightning run_slam_offline --input_bag ~/data/NCLT/20130110/20130110.db3 --config ./config/default_nclt.yaml
+```
+
+在 2013-01-10 上相对 `groundtruth_2013-01-10.csv` 的 RMSE 为 1.55 m（`traj_opt.txt`）。IMU 必须原样写入，
+若旋转到 z 向上坐标系，误差会退化到约 80 m。
+
 ### 编译结果
 
 编译后，会得到本包对应的在线/离线建图程序与定位程序。离线程序适用于存在离线数据包，快速得到建图/定位结果的方案，在线程序则适用于有实际传感器，得到实时结果的方案。

@@ -188,6 +188,54 @@ Build this package with ```colcon build```.
 
 Then ```source install/setup.bash``` to use it.
 
+### Ubuntu 24.04 + ROS 2 Jazzy (CPU-only, without 3DGS)
+
+Tested on Ubuntu 24.04 with ROS 2 Jazzy. `scripts/install_dep.sh` and `scripts/build_ros2_gs3d.sh` assume
+Humble, so run the steps manually:
+
+```bash
+# 1. System dependencies
+sudo apt install libopencv-dev libpcl-dev pcl-tools libyaml-cpp-dev libgoogle-glog-dev libgflags-dev \
+    libepoxy-dev libglew-dev libtbb-dev python3-colcon-common-extensions \
+    ros-jazzy-pcl-conversions ros-jazzy-pcl-ros
+
+# 2. Pangolin 0.9.3 (bundled zip), installed to /usr/local so no LD_LIBRARY_PATH is needed
+unzip thirdparty/Pangolin-0.9.3.zip -d /tmp/pangolin_src && cd /tmp/pangolin_src/Pangolin-0.9.3
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+    -DBUILD_PANGOLIN_PYTHON=OFF -DBUILD_TOOLS=OFF -DBUILD_EXAMPLES=OFF
+cmake --build build -j$(nproc) && sudo cmake --install build && sudo ldconfig
+cd -
+
+# 3. Build lightning
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select lightning --cmake-args -DENABLE_3DGS=OFF -DCMAKE_BUILD_TYPE=Release
+source install/setup.bash
+```
+
+Notes:
+
+- Pangolin installed outside `/usr/local` needs `-DCMAKE_PREFIX_PATH=<prefix>` when building lightning and
+  `LD_LIBRARY_PATH=<prefix>/lib` at run time; installing to `/usr/local` avoids both. If you change the install
+  prefix of an existing Pangolin build, re-run `cmake -S . -B build -DCMAKE_INSTALL_PREFIX=...` first, otherwise
+  headers are not installed to the new location.
+- For a headless run, copy the config and set `system.with_ui: false`.
+- The UI used to abort on exit with `epoxy_get_proc_address: Couldn't find current GLX or EGL context`;
+  GL resources are now released on the render thread before the window is destroyed.
+
+### Converting the raw NCLT dataset
+
+The raw NCLT CSV/`velodyne_sync` files can be converted to a ROS 2 bag with
+nclt2ros2bag (kept outside this repository, e.g. `~/codes_workspace/nclt2ros2bag`):
+
+```bash
+source /opt/ros/jazzy/setup.bash
+python3 nclt2ros2bag.py ~/data/nclt/2013-01-10 ~/data/NCLT/20130110
+ros2 run lightning run_slam_offline --input_bag ~/data/NCLT/20130110/20130110.db3 --config ./config/default_nclt.yaml
+```
+
+On 2013-01-10 this gives 1.55 m RMSE (`traj_opt.txt`) against `groundtruth_2013-01-10.csv`. The IMU must be written
+unrotated; rotating it into a z-up frame degraded the result to ~80 m.
+
 ### Build Results
 
 After building, you will get the corresponding online/offline mapping and localization programs for this package. The

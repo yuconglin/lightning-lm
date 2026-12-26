@@ -21,6 +21,8 @@ bool PangolinWindowImpl::Init() {
     // opengl buffer
     AllocateBuffer();
 
+    ReleaseBuffer();
+
     // unset the current context from the main thread
     pangolin::GetBoundWindow()->RemoveCurrent();
 
@@ -429,6 +431,8 @@ void PangolinWindowImpl::Render() {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
 
+    ReleaseBuffer();
+
     // unset the current context from the main thread
     pangolin::GetBoundWindow()->RemoveCurrent();
     pangolin::DestroyWindow(GetWindowName());
@@ -446,6 +450,19 @@ void PangolinWindowImpl::AllocateBuffer() {
     gltext_label_state_ = font.Text("ba: [0.0000, 0.0000, 0.0000]");
 }
 
-void PangolinWindowImpl::ReleaseBuffer() {}
+void PangolinWindowImpl::ReleaseBuffer() {
+    // Must run on the render thread while the GL context is still current: the destructors of GL objects
+    // (GlBuffer, GlText textures, Plotter) call glDelete*, which aborts in epoxy once the window is gone.
+    traj_scans_.reset();
+    traj_newest_state_.reset();
+    plotter_vel_.reset();
+    plotter_vel_baselink_.reset();
+    plotter_bias_acc_.reset();
+    plotter_confidence_.reset();
+    plotter_err_.reset();
+    plotter_err_eval_.reset();
+    gltext_label_global_ = pangolin::GlText();
+    gltext_label_state_ = pangolin::GlText();
+}
 
 }  // namespace lightning::ui
